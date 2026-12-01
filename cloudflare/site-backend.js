@@ -31,12 +31,13 @@
   const websocketPath = path === '/socket.io/' ? path + '?EIO=4&transport=websocket' : path;
   const cloudflare = {
     id: 'cloudflare', url: 'https://' + workerName + '.eric-games.workers.dev',
-    websocketPath, timeoutMs: 5000
+    websocketPath, timeoutMs: 12000
   };
   // The Render service for Bomb Squad needs a confirmed endpoint.
   const origin = renderName ? {
     id: 'render', url: 'https://' + renderName + '.onrender.com',
-    websocketPath, timeoutMs: 12000
+    // Render can hold a WebSocket handshake while a free instance starts.
+    websocketPath, timeoutMs: 60000
   } : {
     id: 'oracle', url: 'https://bomb-squad.duckdns.org',
     websocketPath, timeoutMs: 8000
