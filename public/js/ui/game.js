@@ -17,6 +17,7 @@
 
   /** 開一局的畫面。o: { kind, board, title, spectator, onTap, players:[{id,seat,name}], meId } */
   function open(o) {
+    cancelDraw();
     state = { kind: o.kind || 'solo', content: o.board.content, players: o.players || [], meId: o.meId, spectator: !!o.spectator, n: o.board.n };
     var sc = $('scr-game');
     sc.setAttribute('data-kind', state.kind);
@@ -132,7 +133,9 @@
   function paused() { return !$('pause-layer').hidden; }
 
   /* 抽籤動畫（隨機模式）：約 1 秒翻出內容與順序 */
+  var drawTimer = 0;
   function draw(spec, done) {
+    clearTimeout(drawTimer);
     var el = $('draw-layer');
     var contents = root.Rules.contentsFor(spec.tier);
     el.hidden = false;
@@ -150,12 +153,19 @@
       if (last) {
         el.querySelector('.draw-card').classList.add('landed');
         root.Sound.play('pop');
-        setTimeout(function () { el.hidden = true; el.innerHTML = ''; $('hud-next').style.visibility = ''; done(); }, reduce ? 900 : 700);
+        drawTimer = setTimeout(function () { cancelDraw(); done(); }, reduce ? 900 : 700);
         return;
       }
       i++;
-      setTimeout(spin, 50 + i * 12);
+      drawTimer = setTimeout(spin, 50 + i * 12);
     })();
+  }
+  function cancelDraw() {
+    clearTimeout(drawTimer);
+    var el = $('draw-layer');
+    el.hidden = true;
+    el.innerHTML = '';
+    $('hud-next').style.visibility = '';
   }
 
   /** 遊戲中的短提示（連擊、差一點）：疊在頂列上，不蓋住盤面 */
@@ -190,7 +200,7 @@
   }
   function hideRaceGrace() { clearInterval(graceT); var el = $('race-grace'); if (el) { el.hidden = true; el.classList.remove('urgent'); } }
   function setFoot(html) { var el = $('g-foot'); if (el) el.innerHTML = html || ''; }
-  function close() { hideRaceGrace(); stopClock(); cancelCountdown(); hidePause(); var d = $('draw-layer'); d.hidden = true; d.innerHTML = ''; $('hud-next').style.visibility = ''; }
+  function close() { hideRaceGrace(); stopClock(); cancelCountdown(); hidePause(); cancelDraw(); }
 
   root.GameView = {
     init: init, open: open, startClock: startClock, stopClock: stopClock, setTime: setTime, setProgress: setProgress, setNext: setNext,
