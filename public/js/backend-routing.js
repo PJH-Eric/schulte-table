@@ -1,7 +1,6 @@
 /* ===== backend-routing.js — 線上後端主備切換（沿用 game-lobby 的 backend-router，原樣複製）=====
  * 只在 https://pjh-eric.github.io 生效；本機與 ?server= 測試網址直接連線。
- * 目前只用 Cloudflare（https://schulte-table-backup.eric-games.workers.dev）：Render 免費額度已滿，無法新建服務。
- * 之後要恢復「Render 主、Cloudflare 備援」：建立 Render 服務後把下方 settings 的 null 改成 Render 服務名稱即可。
+ * 先連 Render，無法建立 WebSocket 時切換至 Cloudflare。
  * 邀請連結會帶上 ?backend= 釘選同一台後端；進房後記在 sessionStorage，重新整理回到同一台。
  */
 (function (root, factory) {
@@ -107,9 +106,9 @@
   // Explicit test URLs remain direct connections.
   if (query.has('server')) return;
 
-  /* 舒爾特方格：[Render 服務名稱或 null, WebSocket 路徑]。null＝只用 Cloudflare Worker。自帶設定，不依賴遊戲大廳的路由表。 */
+  /* 舒爾特方格：[Render 網址的子網域, WebSocket 路徑]。 */
   const settings = {
-    'schulte-table': [null, '/ws']
+    'schulte-table': ['schulte-table-hy9r', '/ws']
   };
 
   const config = settings[game];

@@ -1,4 +1,4 @@
-# Cloudflare 後端（目前唯一的線上後端；Render 免費額度已滿）。只放後端（WebSocket + /health），前端在 GitHub Pages。
+# Cloudflare 備援後端（WebSocket + /health），前端在 GitHub Pages。
 # 部署：Cloudflare Workers Builds 連 GitHub，push 到 main 後 Deploy command 只需「npx wrangler deploy」；下方 [build] 會先自動打包。
 # 手動部署：在根目錄執行 npx wrangler deploy（同樣會先打包）。Worker 名稱必須與後台一致（schulte-table-backup）。
 name = "schulte-table-backup"
