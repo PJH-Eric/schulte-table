@@ -520,8 +520,11 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action
 .cell .glyph path { fill: currentColor; stroke: currentColor; stroke-width: var(--glyph-stroke); stroke-linejoin: round; paint-order: stroke; }
 .glyph path { fill: currentColor; stroke: currentColor; stroke-width: var(--glyph-stroke, 30); stroke-linejoin: round; }
 .cell .pips { width: 82cqmin; height: 82cqmin; transform: scale(var(--sc, 1)); }
+.cell .glyph.elem { height: 80cqh; max-width: 92cqw; }   /* 週期表：符號＋中文名兩行 */
 .board.s3 .cell .glyph { height: 62cqh; }
+.board.s3 .cell .glyph.elem { height: 80cqh; }
 .board.s7 .cell .glyph, .board.s8 .cell .glyph { height: 58cqh; }
+.board.s7 .cell .glyph.elem { height: 80cqh; }
 .board.s6, .board.s7 { --gap: calc(var(--bs) * .013); }
 .board.s8 { --gap: calc(var(--bs) * .008); }
 .cell.cc0 { color: var(--cc0); } .cell.cc1 { color: var(--cc1); } .cell.cc2 { color: var(--cc2); } .cell.cc3 { color: var(--cc3); } .cell.cc4 { color: var(--cc4); }

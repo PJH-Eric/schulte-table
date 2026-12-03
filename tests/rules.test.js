@@ -30,9 +30,9 @@ test('各內容的盤面上限', () => {
   assert.ok(R.allowed('zhuyin', 3));
   assert.ok(!R.allowed('zhuyin', 4));
   assert.ok(!R.allowed('icon', 3));
-  assert.deepEqual(R.contentsFor(4), ['number', 'trail', 'kana']);
-  assert.deepEqual(R.contentsFor(3), ['number', 'zhuyin', 'trail', 'kana', 'hangul']);
-  assert.deepEqual(R.contentsFor(0), ['number', 'zhuyin', 'letter', 'trail', 'kana', 'hangul', 'icon']);
+  assert.deepEqual(R.contentsFor(4), ['number', 'trail', 'kana', 'element']);
+  assert.deepEqual(R.contentsFor(3), ['number', 'zhuyin', 'trail', 'kana', 'hangul', 'element']);
+  assert.deepEqual(R.contentsFor(0), ['number', 'zhuyin', 'letter', 'trail', 'kana', 'hangul', 'element', 'solar', 'icon']);
   assert.throws(() => R.makeBoard({ size: 6, content: 'letter', seed: 1 }));
   assert.throws(() => R.makeBoard({ size: 7, content: 'zhuyin', seed: 1 }));
 });
@@ -155,7 +155,7 @@ test('闖關 60 關：每段難度、內容輪替、正逆交替、混亂度遞�
   assert.equal(R.levelSpec(1).chaos, 0); assert.equal(R.levelSpec(10).chaos, 3);
   assert.equal(R.levelSpec(1).order, 'asc'); assert.equal(R.levelSpec(2).order, 'desc');
   for (let n = 51; n <= 60; n++) assert.equal(R.levelSpec(n).content, 'number');
-  assert.deepEqual([...new Set(Array.from({ length: 10 }, (_, i) => R.levelSpec(41 + i).content))].sort(), ['kana', 'number', 'trail']);
+  assert.deepEqual([...new Set(Array.from({ length: 10 }, (_, i) => R.levelSpec(41 + i).content))].sort(), ['element', 'kana', 'number', 'trail']);
   assert.equal(R.levelSpec(51).size, 8); assert.equal(R.levelSpec(60).size, 8);
   assert.deepEqual(R.makeBoard(R.levelSpec(7)).cells, R.makeBoard(R.levelSpec(7)).cells, '同關排列固定');
 });
@@ -214,6 +214,25 @@ test('日文五十音與韓文字母：序列、完整序列與較小難度', ()
   assert.ok(!R.allowed('kana', 5) && !R.allowed('hangul', 4));
   assert.throws(() => R.makeBoard({ size: 8, content: 'kana', seed: 1 }));
   assert.throws(() => R.makeBoard({ size: 7, content: 'hangul', seed: 1 }));
+});
+
+test('週期表（符號＋中文）與二十四節氣', () => {
+  assert.equal(R.ELEMENTS.length, 54);
+  assert.ok(R.ELEMENTS.every(e => e.length === 2 && e[0] && e[1]), '每個元素只有符號與中文');
+  assert.equal(new Set(R.ELEMENTS.map(e => e[0])).size, 54);
+  assert.deepEqual(R.element(0), { symbol: 'H', zh: '氫' });
+  assert.deepEqual(R.element(35), { symbol: 'Kr', zh: '氪' });
+  assert.deepEqual(R.element(53), { symbol: 'Xe', zh: '氙' });
+  assert.equal(R.makeBoard({ content: 'element', size: 6, seed: 's' }).n, 36);
+  const e = R.makeBoard({ content: 'element', size: 7, seed: 's', order: 'desc' });
+  assert.equal(e.n, 54); assert.equal(R.element(R.targetValue(e, 0)).symbol, 'Xe');
+  assert.ok(!R.allowed('element', 5));
+  assert.equal(R.SOLAR.length, 24); assert.equal(R.SOLAR[0], '立春'); assert.equal(R.SOLAR[23], '大寒');
+  assert.equal(R.makeBoard({ content: 'solar', size: 4, seed: 's' }).n, 16);
+  assert.equal(R.makeBoard({ content: 'solar', size: 5, seed: 's' }).n, 24);
+  assert.ok(!R.allowed('solar', 3));
+  const G = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/js/art/glyphs.js'), 'utf8');
+  for (const ch of R.SOLAR.join('') + R.ELEMENTS.map(x => x[0] + x[1]).join('')) assert.ok(G.includes('"' + ch + '":'), '缺字形 ' + ch);
 });
 
 test('數字英文交替（Trail Making B）：1→A→2→B…', () => {
