@@ -30,9 +30,9 @@ test('各內容的盤面上限', () => {
   assert.ok(R.allowed('zhuyin', 3));
   assert.ok(!R.allowed('zhuyin', 4));
   assert.ok(!R.allowed('icon', 3));
-  assert.deepEqual(R.contentsFor(4), ['number', 'trail', 'kana', 'element', 'sanzi']);
-  assert.deepEqual(R.contentsFor(3), ['number', 'zhuyin', 'trail', 'kana', 'hangul', 'element', 'sanzi']);
-  assert.deepEqual(R.contentsFor(0), ['number', 'zhuyin', 'letter', 'trail', 'kana', 'hangul', 'element', 'solar', 'sanzi', 'icon']);
+  assert.deepEqual(R.contentsFor(4), ['number', 'trail', 'kana', 'element']);
+  assert.deepEqual(R.contentsFor(3), ['number', 'zhuyin', 'trail', 'kana', 'hangul', 'element']);
+  assert.deepEqual(R.contentsFor(0), ['number', 'zhuyin', 'letter', 'trail', 'kana', 'hangul', 'element', 'solar', 'icon']);
   assert.throws(() => R.makeBoard({ size: 6, content: 'letter', seed: 1 }));
   assert.throws(() => R.makeBoard({ size: 7, content: 'zhuyin', seed: 1 }));
 });
@@ -155,7 +155,7 @@ test('闖關 60 關：每段難度、內容輪替、正逆交替、混亂度遞�
   assert.equal(R.levelSpec(1).chaos, 0); assert.equal(R.levelSpec(10).chaos, 3);
   assert.equal(R.levelSpec(1).order, 'asc'); assert.equal(R.levelSpec(2).order, 'desc');
   for (let n = 51; n <= 60; n++) assert.ok(['number', 'element'].includes(R.levelSpec(n).content), '王者只有數字與週期表');
-  assert.deepEqual([...new Set(Array.from({ length: 10 }, (_, i) => R.levelSpec(41 + i).content))].sort(), ['element', 'kana', 'number', 'sanzi', 'trail']);
+  assert.deepEqual([...new Set(Array.from({ length: 10 }, (_, i) => R.levelSpec(41 + i).content))].sort(), ['element', 'kana', 'number', 'trail']);
   assert.equal(R.levelSpec(51).size, 8); assert.equal(R.levelSpec(60).size, 8);
   assert.deepEqual(R.makeBoard(R.levelSpec(7)).cells, R.makeBoard(R.levelSpec(7)).cells, '同關排列固定');
 });
@@ -235,18 +235,6 @@ test('週期表（符號＋中文）與二十四節氣', () => {
   assert.ok(!R.allowed('solar', 3));
   const G = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/js/art/glyphs.js'), 'utf8');
   for (const ch of R.SOLAR.join('') + R.ELEMENTS.map(x => x[0] + x[1]).join('')) assert.ok(G.includes('"' + ch + '":'), '缺字形 ' + ch);
-});
-
-test('三字經：每格三個字、句子不重複、7×7 放全部', () => {
-  assert.equal(R.SANZI.length, 43); assert.equal(new Set(R.SANZI).size, 43);
-  assert.ok(R.SANZI.every(x => Array.from(x).length === 3));
-  assert.equal(R.label('sanzi', 0), '人之初'); assert.equal(R.label('sanzi', 1), '性本善'); assert.equal(R.label('sanzi', 42), '識某文');
-  assert.equal(R.makeBoard({ content: 'sanzi', size: 6, seed: 's' }).n, 36);
-  const b = R.makeBoard({ content: 'sanzi', size: 7, seed: 's', order: 'desc' });
-  assert.equal(b.n, 43); assert.equal(R.label('sanzi', R.targetValue(b, 0)), '識某文');
-  assert.ok(!R.allowed('sanzi', 5));
-  const G = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/js/art/glyphs.js'), 'utf8');
-  for (const ch of R.SANZI.join('')) assert.ok(G.includes('"' + ch + '":'), '缺字形 ' + ch);
 });
 
 test('數字英文交替（Trail Making B）：1→A→2→B…', () => {

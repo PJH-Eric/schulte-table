@@ -22,9 +22,7 @@ const CHARS = '0123456789' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' + 'ㄅㄆㄇㄈㄉㄊ�
   'abcdefghijklmnopqrstuvwxyz' +
   '氫氦鋰鈹硼碳氮氧氟氖鈉鎂鋁矽磷硫氯氬鉀鈣鈧鈦釩鉻錳鐵鈷鎳銅鋅鎵鍺砷硒溴氪銣鍶釔鋯鈮鉬鎝釕銠鈀銀鎘銦錫銻碲碘氙' +
   '立春雨水驚蟄分清明穀夏滿芒種至小暑大處白露秋寒霜降冬雪' +
-  /* 三字經用字（直接取自規則核心的 SANZI） */
-  require('../public/js/rules.js').SANZI.join('') +
-  /* 週期表（原子序 1～64）的符號與中文名，直接取自規則核心 */
+    /* 週期表（原子序 1～64）的符號與中文名，直接取自規則核心 */
   require('../public/js/rules.js').ELEMENTS.map(function (e) { return e[0] + e[1]; }).join('');
 
 const b = fs.readFileSync(FONT);
