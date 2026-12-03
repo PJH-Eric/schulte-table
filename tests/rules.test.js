@@ -30,9 +30,9 @@ test('各內容的盤面上限', () => {
   assert.ok(R.allowed('zhuyin', 3));
   assert.ok(!R.allowed('zhuyin', 4));
   assert.ok(!R.allowed('icon', 3));
-  assert.deepEqual(R.contentsFor(4), ['number']);
-  assert.deepEqual(R.contentsFor(3), ['number', 'zhuyin']);
-  assert.deepEqual(R.contentsFor(0), ['number', 'zhuyin', 'letter', 'icon']);
+  assert.deepEqual(R.contentsFor(4), ['number', 'trail', 'kana']);
+  assert.deepEqual(R.contentsFor(3), ['number', 'zhuyin', 'trail', 'kana', 'hangul']);
+  assert.deepEqual(R.contentsFor(0), ['number', 'zhuyin', 'letter', 'trail', 'kana', 'hangul', 'icon']);
   assert.throws(() => R.makeBoard({ size: 6, content: 'letter', seed: 1 }));
   assert.throws(() => R.makeBoard({ size: 7, content: 'zhuyin', seed: 1 }));
 });
@@ -142,7 +142,7 @@ test('多局累計：名次分、平手比總分／總耗時', () => {
   assert.equal(tie[1].rank, 1);
 });
 
-test('闖關 60 關：每段難度、內容輪替、正逆交替、混亂度遞增、神話與王者只有數字', () => {
+test('闖關 60 關：每段難度、內容輪替、正逆交替、混亂度遞增、王者只有數字', () => {
   assert.equal(R.levelSpec(0), null); assert.equal(R.levelSpec(61), null);
   for (let n = 1; n <= 60; n++) {
     const s = R.levelSpec(n);
@@ -154,7 +154,8 @@ test('闖關 60 關：每段難度、內容輪替、正逆交替、混亂度遞�
   }
   assert.equal(R.levelSpec(1).chaos, 0); assert.equal(R.levelSpec(10).chaos, 3);
   assert.equal(R.levelSpec(1).order, 'asc'); assert.equal(R.levelSpec(2).order, 'desc');
-  for (let n = 41; n <= 60; n++) assert.equal(R.levelSpec(n).content, 'number');
+  for (let n = 51; n <= 60; n++) assert.equal(R.levelSpec(n).content, 'number');
+  assert.deepEqual([...new Set(Array.from({ length: 10 }, (_, i) => R.levelSpec(41 + i).content))].sort(), ['kana', 'number', 'trail']);
   assert.equal(R.levelSpec(51).size, 8); assert.equal(R.levelSpec(60).size, 8);
   assert.deepEqual(R.makeBoard(R.levelSpec(7)).cells, R.makeBoard(R.levelSpec(7)).cells, '同關排列固定');
 });
@@ -198,6 +199,34 @@ test('英文與注音最高難度放完整序列（A～Z、ㄅ～ㄦ），較小
   const g = R.createGame(az, 'solo', ['me']); R.start(g, 0);
   for (let k = 0; k < 26; k++) R.tap(g, 'me', R.cellOfStep(az, k), 1000 + k);
   assert.equal(g.players.me.step, 26);
+});
+
+test('日文五十音與韓文字母：序列、完整序列與較小難度', () => {
+  assert.equal(R.KANA.length, 46); assert.equal(new Set(R.KANA).size, 46);
+  assert.equal(R.HANGUL.length, 40); assert.equal(new Set(R.HANGUL).size, 40);
+  assert.equal(R.label('kana', 0), 'あ'); assert.equal(R.label('kana', 45), 'ん');
+  assert.equal(R.label('hangul', 0), 'ㄱ'); assert.equal(R.label('hangul', 14), 'ㅏ'); assert.equal(R.label('hangul', 39), 'ㅢ');
+  assert.equal(R.makeBoard({ content: 'kana', size: 6, seed: 's' }).n, 36);
+  const k = R.makeBoard({ content: 'kana', size: 7, seed: 's', order: 'desc' });
+  assert.equal(k.n, 46); assert.equal(R.label('kana', R.targetValue(k, 0)), 'ん');
+  assert.equal(R.makeBoard({ content: 'hangul', size: 5, seed: 's' }).n, 25);
+  assert.equal(R.makeBoard({ content: 'hangul', size: 6, seed: 's' }).n, 40);
+  assert.ok(!R.allowed('kana', 5) && !R.allowed('hangul', 4));
+  assert.throws(() => R.makeBoard({ size: 8, content: 'kana', seed: 1 }));
+  assert.throws(() => R.makeBoard({ size: 7, content: 'hangul', seed: 1 }));
+});
+
+test('數字英文交替（Trail Making B）：1→A→2→B…', () => {
+  assert.equal(R.CONTENTS.indexOf('trail') >= 0, true);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(v => R.label('trail', v)), ['1', 'A', '2', 'B', '3', 'C']);
+  assert.equal(R.label('trail', 24), '13');
+  const b = R.makeBoard({ content: 'trail', size: 7, seed: 's' });
+  assert.equal(b.n, 49);
+  assert.equal(R.label('trail', 47), 'X');           // 25 個數字＋24 個字母，字母夠用
+  assert.equal(R.makeBoard({ content: 'trail', size: 5, seed: 's' }).n, 25);
+  assert.ok(!R.allowed('trail', 5));
+  const d = R.makeBoard({ content: 'trail', size: 3, seed: 's', order: 'desc' });
+  assert.equal(R.label('trail', R.targetValue(d, 0)), '5');
 });
 
 test('王者 8×8：只有數字、64 格、每日與隨機都能抽到', () => {

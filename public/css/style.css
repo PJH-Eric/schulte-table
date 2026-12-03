@@ -284,7 +284,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action
 .seg-btn[aria-checked="true"] { background: var(--accent); border-color: var(--accent-edge); color: var(--accent-ink); }
 .seg-btn[aria-checked="true"] small { color: var(--accent-ink); opacity: .85; }
 .seg-btn:disabled { opacity: .45; }
-.seg-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .seg-cards .seg-btn { padding: 10px 6px 12px; border-radius: var(--radius); }
 .seg-art { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 22%; background: var(--cell-bg, #fff); background-color: #fff8ea; color: var(--cell-ink); box-shadow: inset 0 -3px 0 var(--cell-side, rgba(0,0,0,.1)); }
 [data-theme="candy"] .seg-art { background: #ffd6ea; box-shadow: none; }
@@ -372,7 +372,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action
 .help-txt { min-width: 0; flex: 1; }
 .help-txt p { margin: 0 0 10px; line-height: 1.65; }
 .mini-board { --bs: 132px; }
-.help-contents { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.help-contents { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
 .hc-item { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 10px 6px; border-radius: 14px; background: rgba(127,127,127,.08); }
 .hc-art { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 22%; background: #fff8ea; color: #1d2433; }
 [data-theme="candy"] .hc-art { background: #ffd6ea; color: var(--cell-ink); }
@@ -505,7 +505,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action
   user-select: none; -webkit-user-select: none; touch-action: manipulation;
 }
 .board .row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: var(--gap); }
-/* 完整序列（A～Z、ㄅ～ㄦ）多出的格子：盤面加高一列，該列置中 */
+/* 完整序列（A～Z、ㄅ～ㄦ、韓文）多出的格子：盤面加高一列，該列置中；五十音 7×7 的最後一列不滿也置中 */
 .board.has-tail { --rows: 6; height: calc(var(--cell) * var(--rows) + var(--gap) * (var(--rows) - 1)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); }
 .board .row.tail { display: flex; justify-content: center; }
 .board .row.tail .cell { width: var(--cell); flex: none; }

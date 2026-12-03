@@ -4,7 +4,7 @@
   var G = root.SchulteGlyphs;
   var R = root.Rules;
   /* 各內容固定的垂直範圍（字型單位），同一盤字高一致 */
-  var VBOX_Y = { number: [-790, 830], letter: [-790, 860], zhuyin: [-860, 940] };
+  var VBOX_Y = { number: [-790, 830], letter: [-790, 860], zhuyin: [-860, 940], trail: [-790, 860], kana: [-860, 940], hangul: [-860, 940] };
 
   function glyphs(text, content) {
     var chars = Array.from(text), x = 0, d = '', x0 = Infinity, x1 = -Infinity;

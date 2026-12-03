@@ -1,7 +1,8 @@
 /* ===== scripts/build-glyphs.cjs — 把 Noto Sans TC（SIL OFL 1.1）的字形轉成 SVG 路徑 =====
  * 用法：node scripts/build-glyphs.cjs [字型路徑]
  *   預設讀環境變數 SCHULTE_FONT；輸出 public/js/art/glyphs.js。
- * 只取遊戲用得到的字：0–9、A–Z、注音 ㄅ～ㄦ（37 個）。
+ * 只取遊戲用得到的字：0–9、A–Z、注音 ㄅ～ㄦ（37 個）、平假名五十音（46 個）、韓文子音／母音（40 個）。
+ * 預設只補上 glyphs.js 還沒有的字；node scripts/build-glyphs.cjs <字型> --all 才全部重產。
  * 轉成路徑後瀏覽器不需要任何系統字型，也不必載入字型檔；授權見 licenses/NotoSansTC-OFL.txt。
  */
 'use strict';
@@ -13,7 +14,10 @@ if (!FONT || !fs.existsSync(FONT)) {
   console.error('請指定 Noto Sans TC Regular（TrueType）字型路徑：node scripts/build-glyphs.cjs <NotoSansTC-Regular.ttf>');
   process.exit(1);
 }
-const CHARS = '0123456789' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' + 'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ';
+const CHARS = '0123456789' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' + 'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ' +
+  /* 日文五十音（平假名 46 個）、韓文字母（子音 19＋母音 21 = 40 個，相容字母區 U+3131～） */
+  'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん' +
+  'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣㄲㄸㅃㅆㅉㅐㅒㅔㅖㅘㅙㅚㅝㅞㅟㅢ';
 
 const b = fs.readFileSync(FONT);
 const tables = {};
@@ -153,8 +157,17 @@ function toPath(contours) {
 }
 
 const cmap = buildCmap();
+/* 增量模式：已在 glyphs.js 的字形原封不動（避免換字型版本後既有字形變樣）；加 --all 才全部重產 */
+const OUT_FILE = path.join(__dirname, '..', 'public', 'js', 'art', 'glyphs.js');
 const out = {};
+if (!process.argv.includes('--all') && fs.existsSync(OUT_FILE)) {
+  const m = /root\.SchulteGlyphs = (\{.*\});/.exec(fs.readFileSync(OUT_FILE, 'utf8'));
+  if (m) Object.assign(out, JSON.parse(m[1]));
+}
+let added = 0;
 for (const ch of CHARS) {
+  if (out[ch]) continue;
+  added++;
   const gid = cmap(ch.codePointAt(0));
   if (!gid) throw new Error('字型沒有這個字：' + ch);
   const cs = contoursOf(gid);
@@ -166,5 +179,5 @@ for (const ch of CHARS) {
 const js = '/* art/glyphs.js — 由 scripts/build-glyphs.cjs 從 Noto Sans TC（SIL Open Font License 1.1）產生，請勿手改。\n' +
   ' * 授權全文：licenses/NotoSansTC-OFL.txt。每個字：d＝SVG 路徑（字型單位、y 向下）、a＝字寬、b＝外框 [x0,y0,x1,y1]。 */\n' +
   '(function (root) {\n  \'use strict\';\n  root.SchulteGlyphs = ' + JSON.stringify(out) + ';\n})(typeof self !== \'undefined\' ? self : this);\n';
-fs.writeFileSync(path.join(__dirname, '..', 'public', 'js', 'art', 'glyphs.js'), js);
-console.log('已輸出 ' + Object.keys(out).length + ' 個字形，' + js.length + ' bytes');
+fs.writeFileSync(OUT_FILE, js);
+console.log('已輸出 ' + Object.keys(out).length + ' 個字形（新增 ' + added + '），' + js.length + ' bytes');

@@ -1,7 +1,7 @@
 /* ===== rules.js — 舒爾特方格規則核心（瀏覽器與伺服器共用，不碰計時、畫面與網路）=====
  *
- * 盤面：size（3～8）、content（number／zhuyin／letter／icon）、order（asc／desc）、seed、chaos（0～3）
- *   cells[i]   第 i 格的「值」（0..N-1；數字 v＋1、字母 LETTERS[v]、注音 ZHUYIN[v]、圖案 v＋1 顆）
+ * 盤面：size（3～8）、content（number／zhuyin／letter／kana／hangul／icon）、order（asc／desc）、seed、chaos（0～3）
+ *   cells[i]   第 i 格的「值」（0..N-1；數字 v＋1、字母 LETTERS[v]、注音 ZHUYIN[v]、五十音 KANA[v]、韓文 HANGUL[v]、圖案 v＋1 顆）
  *   colors[i]  混亂色索引（-1＝主題預設色）  scales[i] 大小級距（1＝原尺寸）  shapes[i] 圖案小圖索引
  * 序列：第 k 步（0 起算）要點的值 = 正序 k、逆序 N-1-k。
  *
@@ -18,10 +18,14 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var CONTENTS = ['number', 'zhuyin', 'letter', 'icon'];
+  var CONTENTS = ['number', 'zhuyin', 'letter', 'trail', 'kana', 'hangul', 'icon'];
   var ZHUYIN = 'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ';
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  var MAX_SIZE = { number: 8, zhuyin: 6, letter: 5, icon: 5 };
+  /** 日文五十音：平假名 46 個（傳統排列，不含 ゐ ゑ） */
+  var KANA = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
+  /** 韓文字母 40 個：基本子音 14、基本母音 10，再接雙子音 5、複合母音 11（小盤面只會用到前面的基本字母） */
+  var HANGUL = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣㄲㄸㅃㅆㅉㅐㅒㅔㅖㅘㅙㅚㅝㅞㅟㅢ';
+  var MAX_SIZE = { number: 8, zhuyin: 6, letter: 5, kana: 7, hangul: 6, trail: 7, icon: 5 };   // trail（數字英文交替 1→A→2→B…，Trail Making Test B）：7×7 需 25 個數字＋24 個字母，8×8 字母不夠
   /** 六段難度：幼幼班 3×3／簡單 4×4／普通 5×5／困難 6×6／神話 7×7／王者 8×8（王者只有數字） */
   var TIERS = [
     { id: 0, key: 'kid', size: 3, secPerCell: 2.5 },
@@ -77,13 +81,14 @@
   function contentsFor(tierId) { return CONTENTS.filter(function (c) { return allowed(c, tierId); }); }
   function tierIdsFor(content) { return TIERS.filter(function (t) { return allowed(content, t.id); }).map(function (t) { return t.id; }); }
   /** 值 v 的顯示文字（圖案回傳數量字串，給螢幕閱讀器與分享） */
+  var SEQ = { letter: LETTERS, zhuyin: ZHUYIN, kana: KANA, hangul: HANGUL };
   function label(content, v) {
-    if (content === 'letter') return LETTERS.charAt(v);
-    if (content === 'zhuyin') return ZHUYIN.charAt(v);
-    return String(v + 1);
+    if (content === 'trail') return v % 2 === 0 ? String(v / 2 + 1) : LETTERS.charAt((v - 1) / 2);   // 值 0,1,2,3… → 1,A,2,B…
+    return SEQ[content] ? SEQ[content].charAt(v) : String(v + 1);
   }
-  /** 盤面格數：英文、注音在最高難度放完整序列（A～Z 26 格、ㄅ～ㄦ 37 格＝正方形再多 1 格，放在最下面一列置中） */
-  var SEQ = { letter: LETTERS, zhuyin: ZHUYIN };
+  /** 盤面格數：英文、注音、五十音、韓文在最高難度放完整序列。
+   *  A～Z 26 格、ㄅ～ㄦ 37 格＝正方形再多 1 格；韓文 40 格＝6×6 再多 4 格，多出來的放在最下面一列置中；
+   *  五十音 46 格在 7×7 裡最後一列只有 4 格，同樣置中。 */
   function cellCount(content, size) { return SEQ[content] && size === MAX_SIZE[content] ? SEQ[content].length : size * size; }
   function targetValue(board, step) { return board.order === 'desc' ? board.n - 1 - step : step; }
 
@@ -316,7 +321,7 @@
   function recordKey(content, tierId, order) { return content + ':' + tierId + ':' + (order === 'desc' ? 'desc' : 'asc'); }
 
   return {
-    CONTENTS: CONTENTS, cellCount: cellCount, ZHUYIN: ZHUYIN, LETTERS: LETTERS, MAX_SIZE: MAX_SIZE, TIERS: TIERS, ICON_SHAPES: ICON_SHAPES,
+    CONTENTS: CONTENTS, cellCount: cellCount, ZHUYIN: ZHUYIN, LETTERS: LETTERS, KANA: KANA, HANGUL: HANGUL, MAX_SIZE: MAX_SIZE, TIERS: TIERS, ICON_SHAPES: ICON_SHAPES,
     CHAOS_COLORS: CHAOS_COLORS, CHAOS_COLORS_NEAR: CHAOS_COLORS_NEAR, LEVELS: LEVELS, LEVELS_PER_TIER: LEVELS_PER_TIER,
     KID_HINT_MISSES: KID_HINT_MISSES, ROUNDS: ROUNDS, TAP_RATE: TAP_RATE,
     hashSeed: hashSeed, rng: rng, shuffle: shuffle, newSeed: newSeed,

@@ -30,19 +30,18 @@
     });
     this.el.addEventListener('keydown', function (e) {
       if (!self.board) return;
-      var s = self.board.size, i = self.focusIdx;
-      var map = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: s, ArrowUp: -s };
-      if (e.key === 'Home') i = i - (i % s); else if (e.key === 'End') i = Math.min(i - (i % s) + s - 1, self.board.n - 1);
-      else if (map[e.key] != null) {
-        var sq = s * s, nAll = self.board.n, mid = Math.floor(s / 2);
-        var n = i + map[e.key];
-        if (i >= sq) {                                  // 最下面多出的那一列（置中）
-          var tc = i - sq, off = mid - Math.floor((nAll - sq) / 2);
-          n = e.key === 'ArrowUp' ? sq - s + Math.min(s - 1, tc + off) : e.key === 'ArrowRight' && i + 1 < nAll ? i + 1 : e.key === 'ArrowLeft' && i > sq ? i - 1 : i;
-        } else if (e.key === 'ArrowDown' && n >= sq && nAll > sq) {
-          n = sq + Math.max(0, Math.min(nAll - sq - 1, (i % s) - (mid - Math.floor((nAll - sq) / 2))));
-        } else if ((e.key === 'ArrowRight' && i % s === s - 1) || (e.key === 'ArrowLeft' && i % s === 0) || n < 0 || n >= nAll) n = i;
-        i = n;
+      var s = self.board.size, nAll = self.board.n, i = self.focusIdx;
+      /* 每列 s 格；最後一列不滿 s 格時置中，上下移動要換算成畫面上的欄位 */
+      var rows = Math.ceil(nAll / s);
+      var cnt = function (r) { return Math.min(s, nAll - r * s); };
+      var shift = function (r) { return Math.floor((s - cnt(r)) / 2); };
+      var row = Math.floor(i / s), col = i % s;
+      if (e.key === 'Home') i = row * s; else if (e.key === 'End') i = row * s + cnt(row) - 1;
+      else if (e.key === 'ArrowRight') i = col + 1 < cnt(row) ? i + 1 : i;
+      else if (e.key === 'ArrowLeft') i = col > 0 ? i - 1 : i;
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        var tr = row + (e.key === 'ArrowDown' ? 1 : -1);
+        if (tr >= 0 && tr < rows) i = tr * s + Math.max(0, Math.min(cnt(tr) - 1, col + shift(row) - shift(tr)));
       } else return;
       e.preventDefault();
       self.focusIdx = i; self.rove(); self.cells[i].focus();
@@ -82,7 +81,7 @@
     this.el.setAttribute('aria-colcount', board.size);
     var html = '';
     for (var r = 0; r < rows; r++) {
-      var tail = r >= board.size;                       // 完整序列多出的格子：最下面一列置中
+      var tail = r >= board.size || (r === rows - 1 && board.n - r * board.size < board.size);   // 完整序列多出的格子、或最後一列不滿：置中
       html += '<div class="row' + (tail ? ' tail' : '') + '" role="row">';
       for (var c = 0; c < board.size; c++) {
         var i = r * board.size + c;
