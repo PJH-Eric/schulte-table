@@ -18,23 +18,26 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var CONTENTS = ['number', 'zhuyin', 'letter', 'trail', 'kana', 'hangul', 'element', 'solar', 'icon'];
+  var CONTENTS = ['number', 'zhuyin', 'letter', 'trail', 'kana', 'hangul', 'element', 'solar', 'sanzi', 'icon'];
   var ZHUYIN = 'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ';
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   /** 日文五十音：平假名 46 個（傳統排列，不含 ゐ ゑ） */
   var KANA = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
   /** 韓文字母 40 個：基本子音 14、基本母音 10，再接雙子音 5、複合母音 11（小盤面只會用到前面的基本字母） */
   var HANGUL = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣㄲㄸㅃㅆㅉㅐㅒㅔㅖㅘㅙㅚㅝㅞㅟㅢ';
-  /** 週期表：原子序 1～54（到氙，完整的前五週期），每格顯示化學符號與中文名。7×7 放全部 54 個＝49 格再多 5 格；6×6 剛好是 H～Kr 前四週期 */
+  /** 週期表：原子序 1～64（到釓），每格顯示化學符號與中文名。8×8 剛好放滿 64 個；6×6 剛好是 H～Kr 前四週期；7×7 取前 49 個（到銦） */
   var ELEMENTS = ('H|氫,He|氦,Li|鋰,Be|鈹,B|硼,C|碳,N|氮,O|氧,F|氟,Ne|氖,' +
     'Na|鈉,Mg|鎂,Al|鋁,Si|矽,P|磷,S|硫,Cl|氯,Ar|氬,K|鉀,Ca|鈣,' +
     'Sc|鈧,Ti|鈦,V|釩,Cr|鉻,Mn|錳,Fe|鐵,Co|鈷,Ni|鎳,Cu|銅,Zn|鋅,' +
     'Ga|鎵,Ge|鍺,As|砷,Se|硒,Br|溴,Kr|氪,Rb|銣,Sr|鍶,Y|釔,Zr|鋯,' +
     'Nb|鈮,Mo|鉬,Tc|鎝,Ru|釕,Rh|銠,Pd|鈀,Ag|銀,Cd|鎘,In|銦,Sn|錫,' +
-    'Sb|銻,Te|碲,I|碘,Xe|氙').split(',').map(function (s) { return s.split('|'); });
+    'Sb|銻,Te|碲,I|碘,Xe|氙,Cs|銫,Ba|鋇,La|鑭,Ce|鈰,Pr|鐠,Nd|釹,Pm|鉕,Sm|釤,Eu|銪,Gd|釓').split(',').map(function (s) { return s.split('|'); });
   /** 二十四節氣：從立春排到大寒；5×5 放全部 24 個（最後一列 4 格，置中） */
   var SOLAR = '立春,雨水,驚蟄,春分,清明,穀雨,立夏,小滿,芒種,夏至,小暑,大暑,立秋,處暑,白露,秋分,寒露,霜降,立冬,小雪,大雪,冬至,小寒,大寒'.split(',');
-  var MAX_SIZE = { number: 8, zhuyin: 6, letter: 5, kana: 7, hangul: 6, element: 7, solar: 5, trail: 7, icon: 5 };   // trail（數字英文交替 1→A→2→B…，Trail Making Test B）：7×7 需 25 個數字＋24 個字母，8×8 字母不夠
+  /** 三字經：每格一句（三個字），照原文順序取到「識某文」共 43 句；重複的句子（第二個「子不學」）略過，避免盤面上出現兩格一樣 */
+  var SANZI = ('人之初 性本善 性相近 習相遠 苟不教 性乃遷 教之道 貴以專 昔孟母 擇鄰處 子不學 斷機杼 竇燕山 有義方 教五子 名俱揚 養不教 父之過 教不嚴 師之惰 ' +
+    '非所宜 幼不學 老何為 玉不琢 不成器 人不學 不知義 為人子 方少時 親師友 習禮儀 香九齡 能溫席 孝於親 所當執 融四歲 能讓梨 弟於長 宜先知 首孝弟 次見聞 知某數 識某文').split(' ');
+  var MAX_SIZE = { number: 8, zhuyin: 6, letter: 5, kana: 7, hangul: 6, element: 8, solar: 5, sanzi: 7, trail: 7, icon: 5 };   // trail（數字英文交替 1→A→2→B…，Trail Making Test B）：7×7 需 25 個數字＋24 個字母，8×8 字母不夠
   /** 六段難度：幼幼班 3×3／簡單 4×4／普通 5×5／困難 6×6／神話 7×7／王者 8×8（王者只有數字） */
   var TIERS = [
     { id: 0, key: 'kid', size: 3, secPerCell: 2.5 },
@@ -91,11 +94,12 @@
   function tierIdsFor(content) { return TIERS.filter(function (t) { return allowed(content, t.id); }).map(function (t) { return t.id; }); }
   /** 值 v 的顯示文字（圖案回傳數量字串，給螢幕閱讀器與分享） */
   var SEQ = { letter: LETTERS, zhuyin: ZHUYIN, kana: KANA, hangul: HANGUL };
-  function seqLen(content) { return content === 'element' ? ELEMENTS.length : content === 'solar' ? SOLAR.length : SEQ[content] ? SEQ[content].length : 0; }
+  function seqLen(content) { return content === 'element' ? ELEMENTS.length : content === 'solar' ? SOLAR.length : content === 'sanzi' ? SANZI.length : SEQ[content] ? SEQ[content].length : 0; }
   /** 週期表元素 [符號, 中文]：第 v 個＝原子序 v＋1 */
   function element(v) { var e = ELEMENTS[v]; return { symbol: e[0], zh: e[1] }; }
   function label(content, v) {
     if (content === 'solar') return SOLAR[v];
+    if (content === 'sanzi') return SANZI[v];
     if (content === 'element') { var e = ELEMENTS[v]; return e[0] + ' ' + e[1]; }
     if (content === 'trail') return v % 2 === 0 ? String(v / 2 + 1) : LETTERS.charAt((v - 1) / 2);   // 值 0,1,2,3… → 1,A,2,B…
     return SEQ[content] ? SEQ[content].charAt(v) : String(v + 1);
@@ -335,7 +339,7 @@
   function recordKey(content, tierId, order) { return content + ':' + tierId + ':' + (order === 'desc' ? 'desc' : 'asc'); }
 
   return {
-    CONTENTS: CONTENTS, cellCount: cellCount, ZHUYIN: ZHUYIN, LETTERS: LETTERS, KANA: KANA, HANGUL: HANGUL, ELEMENTS: ELEMENTS, SOLAR: SOLAR, element: element, MAX_SIZE: MAX_SIZE, TIERS: TIERS, ICON_SHAPES: ICON_SHAPES,
+    CONTENTS: CONTENTS, cellCount: cellCount, ZHUYIN: ZHUYIN, LETTERS: LETTERS, KANA: KANA, HANGUL: HANGUL, ELEMENTS: ELEMENTS, SOLAR: SOLAR, SANZI: SANZI, element: element, MAX_SIZE: MAX_SIZE, TIERS: TIERS, ICON_SHAPES: ICON_SHAPES,
     CHAOS_COLORS: CHAOS_COLORS, CHAOS_COLORS_NEAR: CHAOS_COLORS_NEAR, LEVELS: LEVELS, LEVELS_PER_TIER: LEVELS_PER_TIER,
     KID_HINT_MISSES: KID_HINT_MISSES, ROUNDS: ROUNDS, TAP_RATE: TAP_RATE,
     hashSeed: hashSeed, rng: rng, shuffle: shuffle, newSeed: newSeed,
