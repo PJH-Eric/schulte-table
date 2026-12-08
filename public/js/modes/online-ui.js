@@ -11,6 +11,8 @@
   var rooms = [];
   var online = null;
   var invite = null;        // 待確認的邀請 { room, token }
+  var createDialog = null;
+  var creatingRoom = false;
   var clockOffset = 0;      // 伺服器時間 − 本機時間
   var chatMsgs = [];
   var boardKey = '';        // 目前畫面上的盤面（局號＋局數＋種子）
@@ -132,6 +134,7 @@
   function renderLobby() {
     if (app().screen !== 'lobby') return;
     var ok = Net.enabled && Net.status === 'open';
+    var canCreate = ok && !creatingRoom;
     var focusId = doc.activeElement && doc.activeElement.id;
     var nameVal = $('lb-name') ? $('lb-name').value : myName();
     var html = '<div class="page lobby"><h1 class="page-title">' + K.icon('users') + '<span>' + esc(t('title.lobby')) + '</span></h1>' + statusLine() +
@@ -146,7 +149,7 @@
     }
     html += '<div class="lobby-actions">' +
       '<button type="button" class="big-btn b-solo" id="lb-quick"' + (ok ? '' : ' disabled') + '><span class="bb-ico">' + K.icon('bolt') + '</span><span class="bb-txt"><b>' + esc(t('lobby.quick')) + '</b><small>' + esc(t('lobby.quickSub')) + '</small></span></button>' +
-      '<button type="button" class="big-btn b-online" id="lb-create"' + (ok ? '' : ' disabled') + '><span class="bb-ico">' + K.icon('plus') + '</span><span class="bb-txt"><b>' + esc(t('lobby.create')) + '</b><small>' + esc(t('lobby.createSub')) + '</small></span></button></div>' +
+      '<button type="button" class="big-btn b-online" id="lb-create" aria-haspopup="dialog"' + (canCreate ? '' : ' disabled') + '><span class="bb-ico">' + K.icon('plus') + '</span><span class="bb-txt"><b>' + esc(t('lobby.create')) + '</b><small>' + esc(t('lobby.createSub')) + '</small></span></button></div>' +
       '<section class="panel"><h2 class="box-title">' + K.icon('grid') + esc(t('lobby.rooms')) + '<button type="button" class="link-btn" id="lb-refresh"' + (ok ? '' : ' disabled') + ' style="margin-left:auto">' + K.icon('refresh') + esc(t('lobby.refresh')) + '</button></h2>' +
       (rooms.length ? '<ul class="room-list">' + rooms.map(roomRow).join('') + '</ul>' : '<p class="empty-note">' + esc(ok ? t('lobby.empty') : t('lobby.waitConn')) + '</p>') + '</section></div>';
     $('scr-lobby').innerHTML = html;
@@ -155,8 +158,11 @@
     if (focusId === 'lb-name') { nm.focus(); }
     $('lb-dice').onclick = function () { nm.value = cuteName(); saveName(); Net.send({ type: 'name', name: nm.value }); };
     if ($('net-retry')) $('net-retry').onclick = function () { Net.connect(nameForJoin()); renderLobby(); };
-    $('lb-quick').onclick = function () { saveName(); Net.send({ type: 'quick', name: nameForJoin(), settings: lastSettings() }); };
-    $('lb-create').onclick = function () { saveName(); Net.send({ type: 'create', name: nameForJoin(), settings: lastSettings() }); };
+    $('lb-quick').onclick = function () {
+      saveName();
+      Net.send({ type: 'quick', name: nameForJoin(), settings: Object.assign({}, lastSettings(), { isPrivate: false }) });
+    };
+    $('lb-create').onclick = openCreateDialog;
     $('lb-refresh').onclick = function () { Net.send({ type: 'lobby' }); };
     if (invite) {
       $('inv-play').onclick = function () { saveName(); Net.send({ type: 'join', roomId: invite.room, token: invite.token, name: nameForJoin(), want: 'player' }); };
@@ -173,6 +179,54 @@
     if (root.LobbyChatUI) root.LobbyChatUI.refresh();
   }
   function lastSettings() { return root.Store.get('roomSettings') || { mode: 'grab', content: 'number', tier: 1, order: 'asc', rounds: 3 }; }
+
+  function openCreateDialog() {
+    if (createDialog || creatingRoom || Net.status !== 'open') return;
+    var draft = Object.assign({}, lastSettings());
+    if (!R.isContent(draft.content)) draft.content = 'number';
+    draft.tier = allowedTier(draft.content, draft.tier);
+
+    var prefix = 'create-cfg';
+    function field(key) { return dialog.el.querySelector('#' + prefix + '-' + key); }
+    function updateDraft(patch) {
+      Object.assign(draft, patch);
+      if (patch.mode) field('mode-hint').textContent = t('room.modeSub.' + draft.mode);
+      if (patch.content) {
+        field('tier').outerHTML = tierSettingsHtml(draft, prefix);
+        bindTier(field, updateDraft);
+      }
+    }
+
+    var dialog = createDialog = K.modal({
+      title: t('room.settings'), icon: 'gear', cls: 'create-room',
+      body: roomSettingsHtml(draft, prefix),
+      focus: '#' + prefix + '-mode [aria-checked="true"]',
+      actions: [
+        { label: t('common.cancel'), kind: 'ghost' },
+        {
+          label: t('lobby.create'), icon: 'plus', kind: 'primary', close: false,
+          onClick: function (dialog) {
+            if (dialog.closed || creatingRoom) return;
+            saveName();
+            if (Net.status !== 'open' || !Net.send({ type: 'create', name: nameForJoin(), settings: draft })) {
+              K.toast(t('net.lost'), 'bad');
+              return;
+            }
+            creatingRoom = true;
+            dialog.close('created');
+            $('lb-create').disabled = true;
+          }
+        }
+      ],
+      onClose: function () {
+        createDialog = null;
+        var button = $('lb-create');
+        if (app().screen === 'lobby' && button) button.focus({ preventScroll: true });
+      }
+    });
+    bindRoomSettings(field, function () { return draft; }, updateDraft);
+  }
+
   function clearInviteUrl() { try { var u = new URL(root.location.href); u.searchParams.delete('room'); u.searchParams.delete('invite'); u.searchParams.delete('backend'); root.history.replaceState(root.history.state, '', u.pathname + u.search + u.hash); } catch (e) { /* ignore */ } }
 
   /* ---------- 房間 ---------- */
@@ -193,13 +247,38 @@
         [t('room.order'), t('order.' + st.order)], [t('room.rounds'), t('room.roundsN', { n: st.rounds })], [t('room.privacy'), st.isPrivate ? t('room.private') : t('room.public')]
       ].map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' + (isHost() ? '' : '<p class="hint-line">' + K.icon('info') + '<span>' + esc(t('room.hostSets')) + '</span></p>');
     }
+    return roomSettingsHtml(st, 'cfg');
+  }
+  function allowedTier(content, tier) {
+    var id = Number(tier);
+    return R.allowed(content, id) ? id : R.tierIdsFor(content).slice(-1)[0];
+  }
+  function tierSettingsHtml(st, prefix) {
+    var tiers = R.tierIdsFor(st.content).map(function (id) {
+      var tr = R.tier(id);
+      return { value: id, label: t('tier.' + tr.key), sub: tr.size + '×' + tr.size };
+    });
+    return K.segHtml(prefix + '-tier', tiers, st.tier, t('setup.tier'), 'seg-tiers');
+  }
+  function roomSettingsHtml(st, prefix) {
     return '<div class="cfg-grid">' +
-      '<div><span class="f-label">' + esc(t('room.mode')) + '</span>' + K.segHtml('cfg-mode', [{ value: 'grab', label: t('online.grab'), icon: 'hand' }, { value: 'race', label: t('online.race'), icon: 'bolt' }], st.mode, t('room.mode'), 'seg-tabs') + '<p class="hint-line">' + esc(t('room.modeSub.' + st.mode)) + '</p></div>' +
-      '<div><span class="f-label">' + esc(t('setup.content')) + '</span>' + K.segHtml('cfg-content', R.CONTENTS.map(function (c) { return { value: c, label: t('content.' + c) }; }), st.content, t('setup.content'), 'seg-tabs') + '</div>' +
-      '<div><span class="f-label">' + esc(t('setup.tier')) + '</span>' + K.segHtml('cfg-tier', R.tierIdsFor(st.content).map(function (id) { var tr = R.tier(id); return { value: id, label: t('tier.' + tr.key), sub: tr.size + '×' + tr.size }; }), st.tier, t('setup.tier'), 'seg-tiers') + '</div>' +
-      '<div><span class="f-label">' + esc(t('room.order')) + '</span>' + K.segHtml('cfg-order', [{ value: 'asc', label: t('order.asc') }, { value: 'desc', label: t('order.desc') }], st.order, t('room.order'), 'seg-tabs') + '</div>' +
-      '<div><span class="f-label">' + esc(t('room.rounds')) + '</span>' + K.segHtml('cfg-rounds', R.ROUNDS.map(function (n) { return { value: n, label: t('room.roundsN', { n: n }) }; }), st.rounds, t('room.rounds'), 'seg-tabs') + '</div>' +
-      '<div class="set-row" style="border:0;padding:0"><div class="set-label"><b>' + esc(t('room.privateRoom')) + '</b><small>' + esc(t('room.privateSub')) + '</small></div>' + K.switchHtml('cfg-private', st.isPrivate, t('room.privateRoom')) + '</div></div>';
+      '<div><span class="f-label">' + esc(t('room.mode')) + '</span>' + K.segHtml(prefix + '-mode', [{ value: 'grab', label: t('online.grab'), icon: 'hand' }, { value: 'race', label: t('online.race'), icon: 'bolt' }], st.mode, t('room.mode'), 'seg-tabs') + '<p class="hint-line" id="' + prefix + '-mode-hint">' + esc(t('room.modeSub.' + st.mode)) + '</p></div>' +
+      '<div><span class="f-label">' + esc(t('setup.content')) + '</span>' + K.segHtml(prefix + '-content', R.CONTENTS.map(function (c) { return { value: c, label: t('content.' + c) }; }), st.content, t('setup.content'), 'seg-tabs') + '</div>' +
+      '<div><span class="f-label">' + esc(t('setup.tier')) + '</span>' + tierSettingsHtml(st, prefix) + '</div>' +
+      '<div><span class="f-label">' + esc(t('room.order')) + '</span>' + K.segHtml(prefix + '-order', [{ value: 'asc', label: t('order.asc') }, { value: 'desc', label: t('order.desc') }], st.order, t('room.order'), 'seg-tabs') + '</div>' +
+      '<div><span class="f-label">' + esc(t('room.rounds')) + '</span>' + K.segHtml(prefix + '-rounds', R.ROUNDS.map(function (n) { return { value: n, label: t('room.roundsN', { n: n }) }; }), st.rounds, t('room.rounds'), 'seg-tabs') + '</div>' +
+      '<div class="set-row" style="border:0;padding:0"><div class="set-label"><b>' + esc(t('room.privateRoom')) + '</b><small>' + esc(t('room.privateSub')) + '</small></div>' + K.switchHtml(prefix + '-private', st.isPrivate, t('room.privateRoom')) + '</div></div>';
+  }
+  function bindTier(field, update) {
+    K.bindSeg(field('tier'), function (v) { update({ tier: Number(v) }); });
+  }
+  function bindRoomSettings(field, getSettings, update) {
+    K.bindSeg(field('mode'), function (v) { update({ mode: v }); });
+    K.bindSeg(field('content'), function (v) { update({ content: v, tier: allowedTier(v, getSettings().tier) }); });
+    bindTier(field, update);
+    K.bindSeg(field('order'), function (v) { update({ order: v }); });
+    K.bindSeg(field('rounds'), function (v) { update({ rounds: Number(v) }); });
+    K.bindSwitch(field('private'), function (v) { update({ isPrivate: v }); });
   }
   function invitePanel() {
     if (!room.invite) return '';
@@ -268,12 +347,7 @@
       b.onclick = function () { var id = b.getAttribute('data-kick'); var who = (room.seats.filter(Boolean).concat(room.specs)).filter(function (s) { return s.id === id; })[0]; K.confirm(t('room.kick'), t('room.kickConfirm', { n: who ? who.name : '' }), t('room.kick'), function () { Net.send({ type: 'kick', target: id }); }, true); };
     });
     var sendCfg = function (patch) { var st = Object.assign({}, room.settings, patch); root.Store.set('roomSettings', st); Net.send({ type: 'settings', settings: st }); };
-    K.bindSeg($('cfg-mode'), function (v) { sendCfg({ mode: v }); });
-    K.bindSeg($('cfg-content'), function (v) { var tier = room.settings.tier; if (!R.allowed(v, tier)) tier = R.tierIdsFor(v).slice(-1)[0]; sendCfg({ content: v, tier: tier }); });
-    K.bindSeg($('cfg-tier'), function (v) { sendCfg({ tier: Number(v) }); });
-    K.bindSeg($('cfg-order'), function (v) { sendCfg({ order: v }); });
-    K.bindSeg($('cfg-rounds'), function (v) { sendCfg({ rounds: Number(v) }); });
-    K.bindSwitch($('cfg-private'), function (v) { sendCfg({ isPrivate: v }); });
+    bindRoomSettings(function (key) { return $('cfg-' + key); }, function () { return room.settings; }, sendCfg);
     bindChat('rc');
   }
   function copyInvite() {
@@ -529,6 +603,11 @@
   /* ---------- 伺服器訊息 ---------- */
   function onRoom(m) {
     var r = m.room;
+    if (createDialog) createDialog.close('room');
+    if (creatingRoom) {
+      creatingRoom = false;
+      if (r.you.host) root.Store.set('roomSettings', r.settings);
+    }
     clockOffset = r.serverNow - Date.now() + (Net.rtt ? Net.rtt / 2 : 0);
     var first = !room;
     var prevStatus = room && room.status;
@@ -556,6 +635,7 @@
     K = root.Kit; G = root.GameView; Net = root.Net;
     Net.on('welcome', function (m) { if (m.serverNow) clockOffset = m.serverNow - Date.now(); });
     Net.on('status', function () {
+      if (Net.status !== 'open') creatingRoom = false;
       if (app().screen === 'lobby') renderLobby();
       if (app().screen === 'room') renderRoom();
       if (Net.status === 'retrying' && room) K.toast(t('net.lost'), 'bad');
@@ -569,7 +649,11 @@
     Net.on('progress', onProgress);
     Net.on('chat', function (m) { chatMsgs.push(m.msg); if (chatMsgs.length > 60) chatMsgs.shift(); renderChat(); if ($('app').getAttribute('data-side') !== 'open' && app().screen === 'game' && m.msg.id !== (room && room.you.id)) { var b = $('side-badge'); b.hidden = false; b.textContent = String((Number(b.textContent) || 0) + 1); } });
     Net.on('toast', function (m) { K.toast(t('toast.' + m.code, m.params), /idle|dc|kick|left/.test(m.code) ? 'bad' : '', 2600); });
-    Net.on('error', function (m) { K.toast(t('err.' + m.code), 'bad', 3000); if (/^(invite_|room_missing|room_private)/.test(m.code) && invite) { invite = null; clearInviteUrl(); renderLobby(); } });
+    Net.on('error', function (m) {
+      K.toast(t('err.' + m.code), 'bad', 3000);
+      if (creatingRoom) { creatingRoom = false; renderLobby(); }
+      if (/^(invite_|room_missing|room_private)/.test(m.code) && invite) { invite = null; clearInviteUrl(); renderLobby(); }
+    });
     Net.on('matchEnd', function () { wantResult = true; });
     $('btn-side').addEventListener('click', function () { var b = $('side-badge'); b.hidden = true; b.textContent = '0'; });
     initLobbyChat();

@@ -73,6 +73,10 @@ const SCENES = {
   resultDaily: async p => { await solo({ mode: 'daily', tier: 2 })(p); await finish(p); },
   /* 線上 */
   lobby: async p => { await p.evaluate(() => OnlineUI.enterLobby()); await p.waitForTimeout(900); },
+  createRoom: async p => {
+    await p.evaluate(() => OnlineUI.enterLobby());
+    await p.click('#lb-create');
+  },
   invite: async p => { await createRoom(p, { mode: 'grab' }); const r = await p.evaluate(() => [OnlineUI.room.id, OnlineUI.room.invite.token]); await p.evaluate(() => { Net.send({ type: 'leave' }); }); await p.waitForTimeout(300); await p.goto(BASE + '?room=' + r[0] + '&invite=' + r[1]); await p.waitForTimeout(1200); },
   room: async p => { await createRoom(p, { mode: 'grab', content: 'zhuyin', tier: 3, rounds: 5 }); },
   roomGuest: async p => { await createRoom(p, { mode: 'race' }); await second(p); await p.evaluate(() => Net.send({ type: 'invite_new' })); await p.waitForTimeout(300); },

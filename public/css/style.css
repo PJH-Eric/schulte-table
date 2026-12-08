@@ -688,6 +688,10 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action
 .spec-line { margin: 10px 0 0; color: var(--muted); font-size: 14px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .cfg-grid { display: grid; gap: 12px; }
 .cfg-grid .f-label { margin-bottom: 2px; }
+.create-room .modal-body { padding-top: 14px; }
+.create-room #create-cfg-content { gap: 6px; }
+.create-room #create-cfg-content .seg-btn { padding-inline: 10px; }
+.create-room .seg-tiers .seg-btn { min-width: 0; }
 .cfg-read { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
 .cfg-read dt { color: var(--muted); } .cfg-read dd { margin: 0; font-weight: 700; }
 .invite-box .inv-url { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
